@@ -1,0 +1,67 @@
+=== Kịch bản 1: P3 bị khoá xung đột -> ABORT ===
+
+[COORD] Tx 101 Started -> Log START_2PC
+[COORD] Multicast VOTE_REQUEST
+[P1] Log VOTE_COMMIT -> Reply VOTE_COMMIT
+[P2] Log VOTE_COMMIT -> Reply VOTE_COMMIT
+[P3] Lock Conflict! -> Log VOTE_ABORT -> Reply VOTE_ABORT
+[COORD] Recv VOTE_ABORT từ P3
+[COORD] Log GLOBAL_ABORT -> Multicast GLOBAL_ABORT
+[P1] Recv GLOBAL_ABORT -> Rollback -> Reply ACK
+[P2] Recv GLOBAL_ABORT -> Rollback -> Reply ACK
+[SYSTEM] Tx 101 Aborted Cleanly.
+
+=== Kịch bản 2: tất cả đồng ý -> COMMIT ===
+
+[COORD] Tx 102 Started -> Log START_2PC
+[COORD] Multicast VOTE_REQUEST
+[P1] Log VOTE_COMMIT -> Reply VOTE_COMMIT
+[P2] Log VOTE_COMMIT -> Reply VOTE_COMMIT
+[P3] Log VOTE_COMMIT -> Reply VOTE_COMMIT
+[COORD] Log GLOBAL_COMMIT -> Multicast GLOBAL_COMMIT
+[P1] Recv GLOBAL_COMMIT -> Apply Tx 102 -> Reply ACK
+[P2] Recv GLOBAL_COMMIT -> Apply Tx 102 -> Reply ACK
+[P3] Recv GLOBAL_COMMIT -> Apply Tx 102 -> Reply ACK
+[SYSTEM] Tx 102 Committed.
+
+=== Kịch bản 3: P2 sập sau khi đã vote commit, rồi khởi động lại ===
+
+[COORD] Tx 103 Started -> Log START_2PC
+[COORD] Multicast VOTE_REQUEST
+[P1] Log VOTE_COMMIT -> Reply VOTE_COMMIT
+[P2] Log VOTE_COMMIT -> Reply VOTE_COMMIT
+[P3] Log VOTE_COMMIT -> Reply VOTE_COMMIT
+[COORD] Log GLOBAL_COMMIT -> Multicast GLOBAL_COMMIT
+[P1] Recv GLOBAL_COMMIT -> Apply Tx 103 -> Reply ACK
+[P2] *** CRASH trước khi nhận quyết định ***
+[P3] Recv GLOBAL_COMMIT -> Apply Tx 103 -> Reply ACK
+[COORD] Chưa nhận ACK từ P2 (sẽ tự khôi phục)
+[P2] RECOVERY: Tx 103 in-doubt -> hỏi coordinator
+[P2] Recv GLOBAL_COMMIT -> Apply Tx 103 -> Reply ACK
+
+=== Kịch bản 4: P1 vote ABORT rồi reboot, khôi phục từ log ===
+
+[COORD] Tx 104 Started -> Log START_2PC
+[COORD] Multicast VOTE_REQUEST
+[P1] Lỗi ràng buộc (tiêm lỗi)! -> Log VOTE_ABORT -> Reply VOTE_ABORT
+[P2] Log VOTE_COMMIT -> Reply VOTE_COMMIT
+[P3] Log VOTE_COMMIT -> Reply VOTE_COMMIT
+[COORD] Recv VOTE_ABORT từ P1
+[COORD] Log GLOBAL_ABORT -> Multicast GLOBAL_ABORT
+[P2] Recv GLOBAL_ABORT -> Rollback -> Reply ACK
+[P3] Recv GLOBAL_ABORT -> Rollback -> Reply ACK
+[SYSTEM] Tx 104 Aborted Cleanly.
+
+=== Kịch bản 5: coordinator sập ngay sau Phase 1 (presumed abort) ===
+[P1] Log VOTE_COMMIT -> Reply VOTE_COMMIT
+[P2] Log VOTE_COMMIT -> Reply VOTE_COMMIT
+[P3] Log VOTE_COMMIT -> Reply VOTE_COMMIT
+[COORD] *** CRASH trước khi ghi quyết định *** (participant đang BLOCKED, giữ khoá)
+[SYSTEM] Khoá đang giữ: {'P1': {'flight': 105}, 'P2': {'hotel': 105}, 'P3': {'car': 105}}
+[COORD] RECOVERY: Tx 105 chưa có quyết định -> Log GLOBAL_ABORT -> Multicast
+[P1] Recv GLOBAL_ABORT -> Rollback -> Reply ACK
+[P2] Recv GLOBAL_ABORT -> Rollback -> Reply ACK
+[P3] Recv GLOBAL_ABORT -> Rollback -> Reply ACK
+
+[SYSTEM] Trạng thái cuối: {'P1': {'flight': 'C'}, 'P2': {'hotel': 'C'}, 'P3': {'car': 'C'}}
+[SYSTEM] Kiểm tra nguyên tử: PASS
